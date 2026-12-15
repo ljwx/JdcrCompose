@@ -22,6 +22,7 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import com.jdcr.navigation.command.dispatch
 import com.jdcr.navigation.command.ExternalNavigationDispatcher
 import com.jdcr.navigation.interceptor.NavigationInterceptor
+import com.jdcr.navigation.interceptor.RouteGuard
 import com.jdcr.navigation.route.BaseAppRoute
 
 typealias DestinationRegistry =
@@ -81,7 +82,7 @@ fun AppNavHost(
             interceptors = interceptors,
         )
     }
-    val guardResult = backStackGuard(backStack)
+    val guardResult = evaluateGuards(backStackGuard(backStack), backStack.lastOrNull(), interceptors)
     LaunchedEffect(guardResult, navigator) {
         when (val result = guardResult) {
             is BackStackGuardResult.Reset -> navigator.resetTo(result.route)
@@ -140,6 +141,21 @@ fun AppNavHost(
             },
         )
     }
+}
+
+@Composable
+private fun evaluateGuards(
+    appResult: BackStackGuardResult,
+    top: NavKey?,
+    interceptors: List<NavigationInterceptor>,
+): BackStackGuardResult {
+    if (appResult != BackStackGuardResult.Allow || top !is BaseAppRoute) return appResult
+    for (interceptor in interceptors) {
+        if (interceptor !is RouteGuard) continue
+        val result = androidx.compose.runtime.key(interceptor) { interceptor.guard(top) }
+        if (result != BackStackGuardResult.Allow) return result
+    }
+    return BackStackGuardResult.Allow
 }
 
 @Composable

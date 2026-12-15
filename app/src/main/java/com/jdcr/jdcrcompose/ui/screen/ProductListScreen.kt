@@ -51,7 +51,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 
 @Composable
-fun ProductListScreen(
+internal fun ProductListScreen(
+    lab: com.jdcr.jdcrcompose.data.PagingLab,
     products: LazyPagingItems<Product>,
     isLoggedIn: Boolean,
     onProductClick: (Long) -> Unit,
@@ -59,6 +60,12 @@ fun ProductListScreen(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val panel = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (panel.value) {
+        androidx.activity.compose.BackHandler { panel.value = false }
+        PagingLabScreen(products, lab, isLoggedIn) { panel.value = false }
+        return
+    }
     val pullRefreshState = rememberPullRefreshState(
         onRefresh = {
             val refreshLoadState = products.refreshAndAwaitResult()
@@ -113,6 +120,7 @@ fun ProductListScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         BrandMark()
+                        TextButton({ panel.value = true }) { Text("自测") }
                         TextButton(
                             onClick = if (isLoggedIn) onLogout else onActiveLogin,
                         ) {

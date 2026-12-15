@@ -10,12 +10,17 @@ internal const val PRODUCT_PAGE_SIZE = 5
 internal class ProductPagingSource(
     private val products: List<Product>,
     private val pageSize: Int = PRODUCT_PAGE_SIZE,
+    private val fault: PagingLab = PagingLab(),
     private val loadDelayMillis: Long = 600L,
 ) : PagingSource<Int, Product>() {
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Product> {
         if (loadDelayMillis > 0) delay(loadDelayMillis)
 
+        if (fault.consume(params is LoadParams.Append)) {
+            return LoadResult.Error(IllegalStateException("自测注入的单次失败"))
+        }
+        if (fault.empty) return LoadResult.Page(emptyList(), null, null)
         val startIndex = params.key ?: 0
         if (startIndex >= products.size) {
             return LoadResult.Page(
@@ -46,4 +51,13 @@ internal class ProductPagingSource(
         val anchorPage = state.closestPageToPosition(anchorPosition) ?: return null
         return anchorPage.prevKey?.plus(pageSize) ?: anchorPage.nextKey?.minus(pageSize)
     }
+}
+
+
+internal class PagingLab {
+    @Volatile var empty = false
+    private val failure = java.util.concurrent.atomic.AtomicReference<Boolean?>(null)
+    fun failNext(append: Boolean) { failure.set(append) }
+    fun consume(append: Boolean) = failure.compareAndSet(append, null)
+    fun reset() { empty = false; failure.set(null) }
 }

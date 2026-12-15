@@ -106,6 +106,7 @@ fun DemoApp(
             val products = appViewModel.products.collectAsLazyPagingItems()
             ProductListScreen(
                 products = products,
+                lab = appViewModel.lab,
                 isLoggedIn = sessionState is AuthSessionState.Authenticated,
                 onProductClick = { productId ->
                     navigator.navigate(DemoRoute.ProductDetail(productId))

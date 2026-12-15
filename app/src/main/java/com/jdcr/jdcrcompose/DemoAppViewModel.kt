@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 class DemoAppViewModel : ViewModel() {
     val authService = DemoAuthService()
     val splashInitializer = DemoSplashInitializer()
+    internal val lab = com.jdcr.jdcrcompose.data.PagingLab()
     val products = Pager(
         config = PagingConfig(
             pageSize = PRODUCT_PAGE_SIZE,
@@ -23,7 +24,7 @@ class DemoAppViewModel : ViewModel() {
             enablePlaceholders = false,
         ),
         pagingSourceFactory = {
-            ProductPagingSource(ProductCatalog.products)
+            ProductPagingSource(ProductCatalog.products, fault = lab)
         },
     ).flow.cachedIn(viewModelScope)
 

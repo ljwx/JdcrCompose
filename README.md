@@ -22,6 +22,12 @@ kotlin.sourceSets.commonMain.dependencies {
 
 发布库时要保留 Gradle 模块元数据及所需平台产物。只上传 Android AAR 无法供 iOS 使用。发布端与消费端的仓库都需要能解析各子模块。升级后重新编译应用。
 
+### iOS 发布检查
+
+JitPack 在 `0.6.0-SNAPSHOT` 的 iOS 模块描述中省略了元数据文件的 `-metadata` 后缀。为兼容这两种文件名，三个库在 `iosArm64` 和 `iosSimulatorArm64` 下都会发布内容相同的 `<模块>-<版本>-metadata.jar` 与 `<模块>-<版本>.jar`。平台二进制仍为 `.klib`。
+
+发版后检查远端 `.module` 中 `MetadataElements-published` 指向的文件是否可下载且 SHA-256 匹配。消费项目可用 `./gradlew :app:shared:compileCommonMainKotlinMetadata :app:shared:compileKotlinIosArm64` 验证新版本。
+
 ## 刷新
 
 ```kotlin

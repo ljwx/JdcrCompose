@@ -62,4 +62,20 @@ subprojects {
             }
         }
     }
+    pluginManager.withPlugin("maven-publish") {
+        extensions.configure<PublishingExtension> {
+            publications.withType<MavenPublication>().configureEach {
+                if (name == "iosArm64" || name == "iosSimulatorArm64") {
+                    // JitPack strips the metadata classifier from Gradle module URLs.
+                    // Keep the original artifact and publish the same bytes at that URL.
+                    val metadata = "${name}MetadataElements"
+                    artifact(providers.provider { tasks.getByName(metadata).outputs.files.singleFile }) {
+                        extension = "jar"
+                        builtBy(providers.provider { tasks.getByName(metadata) })
+                    }
+                    pom.packaging = "klib"
+                }
+            }
+        }
+    }
 }

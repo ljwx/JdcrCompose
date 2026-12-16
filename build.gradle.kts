@@ -15,7 +15,7 @@ plugins {
 
 val libraryGroup = providers.gradleProperty("group").getOrElse("com.github.ljwx.JdcrCompose")
 val libraryVersion = providers.gradleProperty("version").getOrElse("1.0.0-SNAPSHOT")
-val libraries = listOf("jdcrnavigation", "jdcrpullrefresh", "jdcrloadmore")
+val libraries = listOf("jdcrnavigation", "jdcrpullrefresh", "jdcrloadmore", "jdcrmultistate")
 
 // Keep the Android aggregate coordinate while allowing Gradle to select a platform variant.
 publishing.publications.create<MavenPublication>("aggregate") {

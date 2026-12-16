@@ -1,10 +1,12 @@
 package com.jdcr.jdcrcompose.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
@@ -14,7 +16,13 @@ import com.jdcr.jdcrcompose.data.Product
 
 @Composable
 internal fun PagingLabScreen(products: LazyPagingItems<Product>, lab: PagingLab, loggedIn: Boolean, back: () -> Unit) {
-    var message by remember { mutableStateOf("") }
+    var showStates by rememberSaveable { mutableStateOf(false) }
+    var message by rememberSaveable { mutableStateOf("") }
+    if (showStates) {
+        BackHandler { showStates = false }
+        MultiStateLabScreen { showStates = false }
+        return
+    }
     fun describe(state: LoadState) = when (state) {
         is LoadState.Error -> "失败 · ${state.error.message}"
         is LoadState.Loading -> "加载中"
@@ -24,6 +32,7 @@ internal fun PagingLabScreen(products: LazyPagingItems<Product>, lab: PagingLab,
         Column(Modifier.padding(insets).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(back) { Text("‹  返回商品列表") }
+            OutlinedButton({ showStates = true }) { Text("多状态容器 · 逐项自测") }
             Text("刷新与分页", style = MaterialTheme.typography.headlineMedium)
             Text("当前 ${products.itemCount} 条 · 刷新${describe(products.loadState.refresh)} · 追加${describe(products.loadState.append)}")
             Text("选择一次故障后返回列表操作。失败只触发一次，重试应恢复。")

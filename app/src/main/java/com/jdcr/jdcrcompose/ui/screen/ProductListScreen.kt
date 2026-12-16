@@ -14,15 +14,17 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +42,9 @@ import com.jdcr.jdcrcompose.ui.component.ProductArtwork
 import com.jdcr.jdcrloadmore.JdcrClassicLoadMoreFooter
 import com.jdcr.jdcrloadmore.LoadMoreFooterLabels
 import com.jdcr.jdcrloadmore.pagingLoadMoreFooter
+import com.jdcr.jdcrmultistate.JdcrMultiState
+import com.jdcr.jdcrmultistate.JdcrStateMessage
+import com.jdcr.jdcrmultistate.MultiState
 import com.jdcr.jdcrpullrefresh.JdcrClassicHeader
 import com.jdcr.jdcrpullrefresh.JdcrPullRefresh
 import com.jdcr.jdcrpullrefresh.PullRefreshHeaderLabels
@@ -60,7 +65,7 @@ internal fun ProductListScreen(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val panel = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val panel = rememberSaveable { mutableStateOf(false) }
     if (panel.value) {
         androidx.activity.compose.BackHandler { panel.value = false }
         PagingLabScreen(products, lab, isLoggedIn) { panel.value = false }
@@ -102,109 +107,56 @@ internal fun ProductListScreen(
                 JdcrClassicHeader(labels = headerLabels)
             },
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                overscrollEffect = null,
-                contentPadding = PaddingValues(
-                    start = 20.dp,
-                    top = 20.dp,
-                    end = 20.dp,
-                    bottom = 32.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "header") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        BrandMark()
-                        TextButton({ panel.value = true }) { Text("自测") }
-                        TextButton(
-                            onClick = if (isLoggedIn) onLogout else onActiveLogin,
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (isLoggedIn) R.string.logout else R.string.active_login,
-                                ),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(42.dp))
-                    Text(
-                        text = stringResource(R.string.collection_label),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.product_list_title),
-                        style = MaterialTheme.typography.headlineLarge,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.product_list_subtitle),
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.66f),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = stringResource(R.string.product_count, products.itemCount),
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                            style = MaterialTheme.typography.bodyMedium,
+            @Composable
+            fun Feed(body: LazyListScope.() -> Unit) {
+                ProductFeed(
+                    itemCount = products.itemCount,
+                    isLoggedIn = isLoggedIn,
+                    onLab = { panel.value = true },
+                    onActiveLogin = onActiveLogin,
+                    onLogout = onLogout,
+                    body = body,
+                )
+            }
+
+            @Composable
+            fun Status(title: String, loading: Boolean = false, retry: (() -> Unit)? = null) {
+                Feed {
+                    item(key = "status") {
+                        JdcrStateMessage(
+                            title = title,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                            loading = loading,
+                            action = retry?.let { action ->
+                                { TextButton(action) { Text(stringResource(R.string.retry)) } }
+                            },
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
                 }
+            }
 
-                when {
-                    products.loadState.refresh is LoadState.Loading && products.itemCount == 0 -> {
-                        item(key = "initial-loading") {
-                            InitialLoadState(
-                                message = stringResource(R.string.product_loading),
-                                showProgress = true,
+            JdcrMultiState(
+                state = productState(products.loadState.refresh, products.itemCount),
+                modifier = Modifier.fillMaxSize(),
+                loading = { Status(stringResource(R.string.product_loading), loading = true) },
+                empty = { Status(stringResource(R.string.product_empty)) },
+                onRetry = products::retry,
+                error = { Status(stringResource(R.string.product_load_failed), retry = retry) },
+            ) {
+                Feed {
+                    items(
+                        count = products.itemCount,
+                        key = products.itemKey(Product::id),
+                    ) { index ->
+                        products[index]?.let { product ->
+                            ProductListItem(
+                                product = product,
+                                onClick = { onProductClick(product.id) },
                             )
                         }
                     }
-
-                    products.loadState.refresh is LoadState.Error && products.itemCount == 0 -> {
-                        item(key = "initial-error") {
-                            InitialLoadState(
-                                message = stringResource(R.string.product_load_failed),
-                                actionLabel = stringResource(R.string.retry),
-                                onAction = products::retry,
-                            )
-                        }
-                    }
-
-                    products.loadState.refresh is LoadState.NotLoading && products.itemCount == 0 -> {
-                        item(key = "empty") {
-                            InitialLoadState(
-                                message = stringResource(R.string.product_empty),
-                            )
-                        }
-                    }
-
-                    else -> {
-                        items(
-                            count = products.itemCount,
-                            key = products.itemKey(Product::id),
-                        ) { index ->
-                            products[index]?.let { product ->
-                                ProductListItem(
-                                    product = product,
-                                    onClick = { onProductClick(product.id) },
-                                )
-                            }
-                        }
-                        pagingLoadMoreFooter(products) {
-                            JdcrClassicLoadMoreFooter(labels = loadMoreLabels)
-                        }
+                    pagingLoadMoreFooter(products) {
+                        JdcrClassicLoadMoreFooter(labels = loadMoreLabels)
                     }
                 }
             }
@@ -212,33 +164,82 @@ internal fun ProductListScreen(
     }
 }
 
+internal fun productState(refresh: LoadState, itemCount: Int): MultiState = when {
+    itemCount > 0 -> MultiState.Content
+    refresh is LoadState.Loading -> MultiState.Loading
+    refresh is LoadState.Error -> MultiState.Error
+    else -> MultiState.Empty
+}
+
 @Composable
-private fun InitialLoadState(
-    message: String,
-    showProgress: Boolean = false,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
+private fun ProductFeed(
+    itemCount: Int,
+    isLoggedIn: Boolean,
+    onLab: () -> Unit,
+    onActiveLogin: () -> Unit,
+    onLogout: () -> Unit,
+    body: LazyListScope.() -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 64.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        overscrollEffect = null,
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            top = 20.dp,
+            end = 20.dp,
+            bottom = 32.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (showProgress) {
-            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-        }
-        Text(
-            text = message,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (actionLabel != null && onAction != null) {
-            TextButton(onClick = onAction) {
-                Text(actionLabel)
+        item(key = "header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BrandMark()
+                TextButton(onLab) { Text("自测") }
+                TextButton(
+                    onClick = if (isLoggedIn) onLogout else onActiveLogin,
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (isLoggedIn) R.string.logout else R.string.active_login,
+                        ),
+                    )
+                }
             }
+            Spacer(Modifier.height(42.dp))
+            Text(
+                text = stringResource(R.string.collection_label),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.product_list_title),
+                style = MaterialTheme.typography.headlineLarge,
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.product_list_subtitle),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.66f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = stringResource(R.string.product_count, itemCount),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
         }
+        body()
     }
 }
 

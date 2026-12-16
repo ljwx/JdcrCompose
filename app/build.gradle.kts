@@ -57,6 +57,7 @@ dependencies {
     implementation(project(":jdcrnavigation"))
     implementation(project(":jdcrpullrefresh"))
     implementation(project(":jdcrloadmore"))
+    implementation(project(":jdcrmultistate"))
     implementation(libs.compose.runtime)
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)

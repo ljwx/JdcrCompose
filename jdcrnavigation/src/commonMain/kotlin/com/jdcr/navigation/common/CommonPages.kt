@@ -104,16 +104,13 @@ private fun LoginEntry(
     LaunchedEffect(shouldFinishLogin, route) {
         if (!shouldFinishLogin) return@LaunchedEffect
 
-        val returnTo = route.returnTo
-        if (returnTo == null) {
-            navigator.resetTo(defaultAfterLogin)
-        } else {
-            require(returnTo is BaseAppRoute) {
-                "Login returnTo must implement BaseAppRoute: $returnTo"
-            }
-            navigator.replace(returnTo)
-        }
+        navigator.finishLogin(route.returnTo, defaultAfterLogin)
     }
 
     pages.login(route.options, state, coordinator::login, onCancel)
+}
+
+// 旧返回栈可以携带任意 NavKey，登录已成功时仍要让用户离开登录页。
+internal fun AppNavigator.finishLogin(returnTo: NavKey?, defaultAfterLogin: BaseAppRoute) {
+    if (returnTo is BaseAppRoute) replace(returnTo) else resetTo(defaultAfterLogin)
 }

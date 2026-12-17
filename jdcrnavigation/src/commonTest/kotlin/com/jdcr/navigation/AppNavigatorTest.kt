@@ -3,6 +3,7 @@ package com.jdcr.navigation
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.jdcr.navigation.interceptor.NavigationInterceptor
+import com.jdcr.navigation.common.finishLogin
 import com.jdcr.navigation.route.BaseAppRoute
 import kotlin.test.assertEquals
 import kotlin.test.Test
@@ -88,6 +89,20 @@ class AppNavigatorTest {
         navigator.dispatch(ExternalNavigationCommand.Reset(TestRoute.Login))
         navigator.dispatch(ExternalNavigationCommand.Back)
         assertEquals(listOf<NavKey>(TestRoute.Login), stack)
+    }
+
+    @Test
+    fun restoredLoginDiscardsUnknownDestinationAndRetainsValidHistory() {
+        val stack = NavBackStack<NavKey>(TestRoute.Settings, TestRoute.Login)
+        val navigator = DefaultAppNavigator(stack, emptyList())
+        navigator.finishLogin(TestRoute.Detail, TestRoute.Root)
+        assertEquals(listOf<NavKey>(TestRoute.Settings, TestRoute.Detail), stack)
+        navigator.replace(TestRoute.Login)
+        navigator.finishLogin(object : NavKey {}, TestRoute.Root)
+        assertEquals(listOf<NavKey>(TestRoute.Root), stack)
+        navigator.navigate(TestRoute.Login)
+        navigator.finishLogin(null, TestRoute.Root)
+        assertEquals(listOf<NavKey>(TestRoute.Root), stack)
     }
 
     private fun intercept(

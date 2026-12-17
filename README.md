@@ -2,6 +2,8 @@
 
 四个独立的 Kotlin Multiplatform 组件库，支持 Android、iOS arm64、JVM、JS 和 Wasm JS。Android 示例在 [app](app)。
 
+运行 **JDCR Market**，点耳机并使用演示账号登录，再加入收藏。打开「体验指南」可按子库复现断网、翻页失败、登录过期等情况。详见[自测路径与 API 对照](docs/自测与覆盖清单.md)。
+
 | 模块 | 共享职责 | 平台边界 |
 | --- | --- | --- |
 | [jdcrnavigation](jdcrnavigation/src/commonMain/kotlin/com/jdcr/navigation) | Navigation3 返回栈、守卫、外部指令、转场与可选登录流程 | Android 使用 Lifecycle 的导航装饰器。其他端按页面 contentKey 持有 ViewModelStore，页面出栈后清理 |

@@ -5,12 +5,16 @@ import com.jdcr.navigation.route.BaseAppRoute
 import kotlinx.coroutines.delay
 
 class DemoSplashInitializer : SplashUiInitializer {
-    override suspend fun initialize(): Result<BaseAppRoute> {
-        delay(SPLASH_DURATION_MILLIS)
-        return Result.success(DemoRoute.Home)
-    }
+    private var fail = false
 
-    private companion object {
-        const val SPLASH_DURATION_MILLIS = 2_000L
+    fun failNext() { fail = true }
+
+    override suspend fun initialize(): Result<BaseAppRoute> {
+        delay(550)
+        if (fail) {
+            fail = false
+            return Result.failure(IllegalStateException("无法读取商品目录"))
+        }
+        return Result.success(DemoRoute.Home)
     }
 }

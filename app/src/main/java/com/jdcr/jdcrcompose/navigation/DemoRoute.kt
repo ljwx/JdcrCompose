@@ -16,6 +16,12 @@ sealed interface DemoRoute : BaseAppRoute {
     data object Home : DemoRoute
 
     @Serializable
+    data object Guide : DemoRoute
+
+    @Serializable
+    data object Saved : DemoRoute, RequiresLogin
+
+    @Serializable
     data class ProductDetail(
         val productId: Long,
     ) : DemoRoute, RequiresLogin
@@ -26,6 +32,8 @@ val demoSavedStateConfiguration = SavedStateConfiguration {
         include(commonRouteSerializersModule)
         polymorphic(NavKey::class) {
             subclass(DemoRoute.Home::class, DemoRoute.Home.serializer())
+            subclass(DemoRoute.Guide::class, DemoRoute.Guide.serializer())
+            subclass(DemoRoute.Saved::class, DemoRoute.Saved.serializer())
             subclass(
                 DemoRoute.ProductDetail::class,
                 DemoRoute.ProductDetail.serializer(),

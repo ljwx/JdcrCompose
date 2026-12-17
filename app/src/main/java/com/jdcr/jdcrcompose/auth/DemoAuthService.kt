@@ -33,14 +33,18 @@ class DemoAuthService : AuthService {
     override suspend fun login(data: AuthLoginType): Result<Unit> {
         delay(LOGIN_DELAY_MILLIS)
 
-        val account = data as? AuthLoginType.Account
-            ?: return Result.failure(IllegalArgumentException("当前示例仅支持账号密码登录"))
+        val accepted = when (data) {
+            is AuthLoginType.Account -> data.account == DEMO_ACCOUNT && data.password == DEMO_PASSWORD
+            is AuthLoginType.SMS -> data.phoneNumber == DEMO_PHONE && data.code == DEMO_CODE
+            is AuthLoginType.Social -> data.token == LOCAL_PROFILE
+            else -> false
+        }
 
-        return if (account.account == DEMO_ACCOUNT && account.password == DEMO_PASSWORD) {
+        return if (accepted) {
             mutableSessionState.value = AuthSessionState.Authenticated
             Result.success(Unit)
         } else {
-            Result.failure(IllegalArgumentException("账号或密码错误"))
+            Result.failure(IllegalArgumentException("演示信息不匹配，请核对后重试"))
         }
     }
 
@@ -58,6 +62,9 @@ class DemoAuthService : AuthService {
     companion object {
         const val DEMO_ACCOUNT = "ljwx"
         const val DEMO_PASSWORD = "123456"
-        private const val LOGIN_DELAY_MILLIS = 2_000L
+        const val DEMO_PHONE = "10000000000"
+        const val DEMO_CODE = "246810"
+        const val LOCAL_PROFILE = "local-demo"
+        private const val LOGIN_DELAY_MILLIS = 650L
     }
 }

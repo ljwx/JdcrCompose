@@ -5,15 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.paging.compose.collectAsLazyPagingItems
 import com.jdcr.jdcrcompose.data.ProductCatalog
 import com.jdcr.jdcrcompose.navigation.DemoRoute
 import com.jdcr.jdcrcompose.navigation.demoSavedStateConfiguration
 import com.jdcr.jdcrcompose.navigation.evaluateDemoBackStack
-import com.jdcr.jdcrcompose.ui.screen.LoginScreen
-import com.jdcr.jdcrcompose.ui.screen.ProductDetailScreen
-import com.jdcr.jdcrcompose.ui.screen.ProductListScreen
-import com.jdcr.jdcrcompose.ui.screen.SplashScreen
+import com.jdcr.jdcrcompose.ui.screen.*
 import com.jdcr.navigation.AppNavHost
 import com.jdcr.navigation.AppNavAnimation
 import com.jdcr.navigation.AppNavTransitionPolicy
@@ -27,7 +23,7 @@ import com.jdcr.navigation.common.installCommonPages
 import com.jdcr.navigation.interceptor.AuthNavigationInterceptor
 
 @Composable
-fun DemoApp(
+internal fun DemoApp(
     appViewModel: DemoAppViewModel = viewModel(),
 ) {
     val authService = appViewModel.authService
@@ -36,7 +32,7 @@ fun DemoApp(
     val interceptors = remember(authService) {
         listOf(
             AuthNavigationInterceptor(authService) {
-                LoginOptions(initialMethod = LoginMethod.Account)
+                LoginOptions(initialMethod = if (it == DemoRoute.Saved) LoginMethod.Phone else LoginMethod.Social)
             },
         )
     }
@@ -73,6 +69,7 @@ fun DemoApp(
     }
 
     AppNavHost(
+        externalDispatcher = appViewModel.events,
         startRoute = CommonRoute.Splash,
         savedStateConfiguration = demoSavedStateConfiguration,
         interceptors = interceptors,
@@ -103,34 +100,16 @@ fun DemoApp(
         )
 
         entry<DemoRoute.Home> {
-            val products = appViewModel.products.collectAsLazyPagingItems()
-            ProductListScreen(
-                products = products,
-                lab = appViewModel.lab,
-                isLoggedIn = sessionState is AuthSessionState.Authenticated,
-                onProductClick = { productId ->
-                    navigator.navigate(DemoRoute.ProductDetail(productId))
-                },
-                onActiveLogin = {
-                    navigator.navigate(
-                        CommonRoute.Login(
-                            options = LoginOptions(
-                                initialMethod = LoginMethod.Account,
-                                reason = LoginReason.UserInitiated,
-                            ),
-                        ),
-                    )
-                },
-                onLogout = appViewModel::logout,
-            )
+            ProductListScreen(appViewModel, sessionState is AuthSessionState.Authenticated) {
+                navigator.navigate(CommonRoute.Login(options = LoginOptions(
+                    initialMethod = LoginMethod.Account, reason = LoginReason.UserInitiated,
+                )))
+            }
         }
-
+        entry<DemoRoute.Guide> { GuideScreen(appViewModel) }
+        entry<DemoRoute.Saved> { SavedScreen(appViewModel) }
         entry<DemoRoute.ProductDetail> { route ->
-            ProductDetailScreen(
-                product = ProductCatalog.find(route.productId),
-                onBack = navigator::back,
-                onExpireSession = appViewModel::expireSession,
-            )
+            ProductDetailScreen(ProductCatalog.find(route.productId), appViewModel)
         }
     }
 }

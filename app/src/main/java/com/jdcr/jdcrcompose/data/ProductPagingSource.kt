@@ -12,13 +12,15 @@ internal class ProductPagingSource(
     private val pageSize: Int = PRODUCT_PAGE_SIZE,
     private val fault: PagingLab = PagingLab(),
     private val loadDelayMillis: Long = 600L,
+    private val onLoaded: (List<Product>) -> Unit = {},
 ) : PagingSource<Int, Product>() {
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Product> {
         if (loadDelayMillis > 0) delay(loadDelayMillis)
 
+        if (fault.offline) return LoadResult.Error(OfflineException())
         if (fault.consume(params is LoadParams.Append)) {
-            return LoadResult.Error(IllegalStateException("自测注入的单次失败"))
+            return LoadResult.Error(IllegalStateException("商品服务暂时不可用"))
         }
         if (fault.empty) return LoadResult.Page(emptyList(), null, null)
         val startIndex = params.key ?: 0
@@ -35,8 +37,10 @@ internal class ProductPagingSource(
         }
 
         val endIndex = (startIndex + params.loadSize).coerceAtMost(products.size)
+        val page = products.subList(startIndex, endIndex)
+        onLoaded(page)
         return LoadResult.Page(
-            data = products.subList(startIndex, endIndex),
+            data = page,
             prevKey = if (startIndex == 0) {
                 null
             } else {
@@ -55,9 +59,16 @@ internal class ProductPagingSource(
 
 
 internal class PagingLab {
+    @Volatile var offline = false
     @Volatile var empty = false
-    private val failure = java.util.concurrent.atomic.AtomicReference<Boolean?>(null)
-    fun failNext(append: Boolean) { failure.set(append) }
-    fun consume(append: Boolean) = failure.compareAndSet(append, null)
-    fun reset() { empty = false; failure.set(null) }
+    private val failure = java.util.concurrent.atomic.AtomicReference<Failure?>(null)
+    private enum class Failure { Append, Refresh }
+    private fun target(append: Boolean) = if (append) Failure.Append else Failure.Refresh
+    fun failNext(append: Boolean) { failure.set(target(append)) }
+    fun consume(append: Boolean) = failure.compareAndSet(target(append), null)
+    fun reset() {
+        offline = false
+        empty = false
+        failure.set(null)
+    }
 }

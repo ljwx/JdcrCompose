@@ -1,336 +1,236 @@
 package com.jdcr.jdcrcompose.ui.screen
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.*
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
-import androidx.paging.compose.LazyPagingItems
-import androidx.paging.compose.itemKey
+import androidx.paging.compose.*
+import com.jdcr.jdcrcompose.DemoAppViewModel
 import com.jdcr.jdcrcompose.R
-import com.jdcr.jdcrcompose.data.Product
-import com.jdcr.jdcrcompose.ui.component.BrandMark
-import com.jdcr.jdcrcompose.ui.component.ProductArtwork
-import com.jdcr.jdcrloadmore.JdcrClassicLoadMoreFooter
-import com.jdcr.jdcrloadmore.LoadMoreFooterLabels
-import com.jdcr.jdcrloadmore.pagingLoadMoreFooter
-import com.jdcr.jdcrmultistate.JdcrMultiState
-import com.jdcr.jdcrmultistate.JdcrStateMessage
-import com.jdcr.jdcrmultistate.MultiState
-import com.jdcr.jdcrpullrefresh.JdcrClassicHeader
-import com.jdcr.jdcrpullrefresh.JdcrPullRefresh
-import com.jdcr.jdcrpullrefresh.PullRefreshHeaderLabels
-import com.jdcr.jdcrpullrefresh.PullRefreshResult
-import com.jdcr.jdcrpullrefresh.rememberPullRefreshState
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import com.jdcr.jdcrcompose.data.*
+import com.jdcr.jdcrcompose.navigation.DemoRoute
+import com.jdcr.jdcrcompose.ui.component.*
+import com.jdcr.jdcrloadmore.*
+import com.jdcr.jdcrmultistate.*
+import com.jdcr.jdcrpullrefresh.*
+import com.jdcr.navigation.LocalAppNavigator
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 
-@Composable
-internal fun ProductListScreen(
-    lab: com.jdcr.jdcrcompose.data.PagingLab,
-    products: LazyPagingItems<Product>,
-    isLoggedIn: Boolean,
-    onProductClick: (Long) -> Unit,
-    onActiveLogin: () -> Unit,
-    onLogout: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val panel = rememberSaveable { mutableStateOf(false) }
-    if (panel.value) {
-        androidx.activity.compose.BackHandler { panel.value = false }
-        PagingLabScreen(products, lab, isLoggedIn) { panel.value = false }
-        return
-    }
-    val pullRefreshState = rememberPullRefreshState(
-        onRefresh = {
-            val refreshLoadState = products.refreshAndAwaitResult()
-            finish(
-                if (refreshLoadState is LoadState.Error) {
-                    PullRefreshResult.Failure
-                } else {
-                    PullRefreshResult.Success
-                },
-            )
-        },
-    )
-    val headerLabels = PullRefreshHeaderLabels(
-        pulling = stringResource(R.string.pull_refresh_pulling),
-        ready = stringResource(R.string.pull_refresh_ready),
-        refreshing = stringResource(R.string.pull_refresh_refreshing),
-        complete = stringResource(R.string.pull_refresh_complete),
-        failed = stringResource(R.string.pull_refresh_failed),
-    )
-    val loadMoreLabels = LoadMoreFooterLabels(
-        loading = stringResource(R.string.load_more_loading),
-        failed = stringResource(R.string.load_more_failed),
-        retry = stringResource(R.string.retry),
-        end = stringResource(R.string.load_more_end),
-    )
-
-    Surface(modifier = modifier.fillMaxSize()) {
-        JdcrPullRefresh(
-            state = pullRefreshState,
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
-            header = {
-                JdcrClassicHeader(labels = headerLabels)
-            },
-        ) {
-            @Composable
-            fun Feed(body: LazyListScope.() -> Unit) {
-                ProductFeed(
-                    itemCount = products.itemCount,
-                    isLoggedIn = isLoggedIn,
-                    onLab = { panel.value = true },
-                    onActiveLogin = onActiveLogin,
-                    onLogout = onLogout,
-                    body = body,
-                )
-            }
-
-            @Composable
-            fun Status(title: String, loading: Boolean = false, retry: (() -> Unit)? = null) {
-                Feed {
-                    item(key = "status") {
-                        JdcrStateMessage(
-                            title = title,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                            loading = loading,
-                            action = retry?.let { action ->
-                                { TextButton(action) { Text(stringResource(R.string.retry)) } }
-                            },
-                        )
-                    }
-                }
-            }
-
-            JdcrMultiState(
-                state = productState(products.loadState.refresh, products.itemCount),
-                modifier = Modifier.fillMaxSize(),
-                loading = { Status(stringResource(R.string.product_loading), loading = true) },
-                empty = { Status(stringResource(R.string.product_empty)) },
-                onRetry = products::retry,
-                error = { Status(stringResource(R.string.product_load_failed), retry = retry) },
-            ) {
-                Feed {
-                    items(
-                        count = products.itemCount,
-                        key = products.itemKey(Product::id),
-                    ) { index ->
-                        products[index]?.let { product ->
-                            ProductListItem(
-                                product = product,
-                                onClick = { onProductClick(product.id) },
-                            )
-                        }
-                    }
-                    pagingLoadMoreFooter(products) {
-                        JdcrClassicLoadMoreFooter(labels = loadMoreLabels)
-                    }
-                }
-            }
-        }
-    }
-}
-
-internal fun productState(refresh: LoadState, itemCount: Int): MultiState = when {
+internal fun productState(refresh: LoadState, itemCount: Int) = when {
     itemCount > 0 -> MultiState.Content
     refresh is LoadState.Loading -> MultiState.Loading
-    refresh is LoadState.Error -> MultiState.Error
+    refresh is LoadState.Error -> if (refresh.error is OfflineException) MultiState.Offline else MultiState.Error
     else -> MultiState.Empty
 }
 
+internal fun cacheAction(state: MultiState, open: () -> Unit): ((MultiState) -> Unit)? =
+    if (state == MultiState.Offline) ({ open() }) else null
+
 @Composable
-private fun ProductFeed(
-    itemCount: Int,
-    isLoggedIn: Boolean,
-    onLab: () -> Unit,
-    onActiveLogin: () -> Unit,
-    onLogout: () -> Unit,
-    body: LazyListScope.() -> Unit,
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        overscrollEffect = null,
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            top = 20.dp,
-            end = 20.dp,
-            bottom = 32.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+internal fun ProductListScreen(model: DemoAppViewModel, loggedIn: Boolean, login: () -> Unit) {
+    val navigator = LocalAppNavigator.current
+    var list by rememberSaveable { mutableStateOf(false) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    StoreFrame("日用精选", DemoRoute.Home, actions = {
+        TextButton({ if (loggedIn) confirm = true else login() }) { Text(if (loggedIn) "退出登录" else "登录") }
+    }) {
+        SearchBar(model.searchText, model.query, model::search)
+        key(model.products) {
+            val products = model.products.collectAsLazyPagingItems()
+            val cached = model.scenario == Scenario.Cached
+            val state = productState(products.loadState.refresh, products.itemCount)
+            JdcrMultiState(
+                state = state,
+                modifier = Modifier.fillMaxSize(),
+                onRetry = {
+                    if (products.loadState.refresh is LoadState.Error) {
+                        model.recover()
+                        products.retry()
+                    } else if (cached && model.query == CatalogQuery()) model.start(Scenario.Browse)
+                    else model.search(CatalogQuery())
+                },
+                onAction = cacheAction(state) { model.start(Scenario.Cached) },
+                empty = {
+                    val noCache = cached && model.query == CatalogQuery()
+                    JdcrStateMessage(if (noCache) "还没有缓存" else "没有找到匹配的商品",
+                        Modifier.verticalScroll(rememberScrollState()),
+                        detail = if (noCache) "联网后浏览的商品会保留在这里。" else "换个关键词，或清除筛选再看看。") {
+                        retry?.let { Primary(if (noCache) "恢复联网" else "清除筛选", onClick = it) }
+                        if (cached && !noCache) TextButton({ model.start(Scenario.Browse) }) { Text("恢复联网") }
+                    }
+                },
             ) {
-                BrandMark()
-                TextButton(onLab) { Text("自测") }
-                TextButton(
-                    onClick = if (isLoggedIn) onLogout else onActiveLogin,
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (isLoggedIn) R.string.logout else R.string.active_login,
-                        ),
-                    )
+                CatalogResults(products, model, list, { list = !list }) {
+                    navigator.navigate(DemoRoute.ProductDetail(it.id))
                 }
             }
-            Spacer(Modifier.height(42.dp))
-            Text(
-                text = stringResource(R.string.collection_label),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelLarge,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.product_list_title),
-                style = MaterialTheme.typography.headlineLarge,
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.product_list_subtitle),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.66f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = stringResource(R.string.product_count, itemCount),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
         }
-        body()
     }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false }, shape = RoundedCornerShape(20.dp),
+        title = { Text("退出演示账号？") },
+        text = { Text("本次收藏和到货提醒会保留，再次登录即可查看。") },
+        confirmButton = { TextButton({ confirm = false; model.logout() }) { Text("退出登录") } },
+        dismissButton = { TextButton({ confirm = false }) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun SearchBar(field: TextFieldState, query: CatalogQuery, search: (CatalogQuery) -> Unit) {
+    val focus = LocalFocusManager.current
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(12.dp))
+        .padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_search), null, Modifier.size(18.dp), colors.onSurfaceVariant)
+        BasicTextField(field,
+            Modifier.weight(1f).padding(start = 10.dp).heightIn(min = 48.dp).semantics { contentDescription = "搜索商品" },
+            lineLimits = TextFieldLineLimits.SingleLine, textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+            cursorBrush = SolidColor(colors.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            onKeyboardAction = { focus.clearFocus() },
+            decorator = { input ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (query.text.isEmpty()) Text("搜索商品、品类", color = colors.onSurfaceVariant)
+                    input()
+                }
+            })
+        if (query.text.isNotEmpty()) StoreAction(R.drawable.ic_close, "清除搜索") {
+            search(query.copy(text = ""))
+            focus.clearFocus()
+        }
+    }
+    val categories = remember { listOf("") + ProductCatalog.products.map { it.category }.distinct() }
+    val scroll = rememberScrollState()
+    LaunchedEffect(query.category) { if (query.category.isEmpty()) scroll.scrollTo(0) }
+    Row(Modifier.horizontalScroll(scroll).selectableGroup().padding(horizontal = 6.dp)) {
+        categories.forEach { category ->
+            val selected = category == query.category
+            Box(Modifier.selectable(selected, role = Role.Tab) {
+                focus.clearFocus()
+                search(query.copy(category = category))
+            }.heightIn(min = 48.dp).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                Text(category.ifBlank { "全部" }, style = MaterialTheme.typography.titleSmall,
+                    color = if (selected) colors.primary else colors.onSurfaceVariant)
+                if (selected) Spacer(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
+                    .size(18.dp, 3.dp).background(colors.primary, RoundedCornerShape(2.dp)))
+            }
+        }
+    }
+}
+
+internal val refreshLabels = PullRefreshHeaderLabels("下拉刷新", "松开刷新", "正在更新", "已更新", "更新失败")
+
+@Composable
+private fun CatalogResults(
+    products: LazyPagingItems<Product>,
+    model: DemoAppViewModel,
+    list: Boolean,
+    switch: () -> Unit,
+    open: (Product) -> Unit,
+) {
+    var interrupted by remember { mutableStateOf(false) }
+    val refresh = rememberPullRefreshState(
+        onRefresh = {
+            interrupted = false
+            model.beforeRefresh()
+            val result = withTimeoutOrNull(8000) { products.refreshAndAwaitResult() }
+            interrupted = result == null
+            finish(if (result is LoadState.NotLoading) PullRefreshResult.Success else PullRefreshResult.Failure)
+        },
+        onRefreshError = { interrupted = true },
+        triggerDistance = 68.dp, contentScrollableWhileRefreshing = false, finishDelayMillis = 650,
+    )
+    val cached = model.scenario == Scenario.Cached
+    val failed = products.loadState.refresh is LoadState.Error || interrupted
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val label = when {
+                cached -> "仅看已缓存商品"
+                failed -> "更新失败，已保留原商品"
+                model.scenario == Scenario.RefreshFailure -> "下拉刷新，体验失败恢复"
+                model.scenario == Scenario.AppendFailure && products.itemCount <= PRODUCT_PAGE_SIZE -> "向上滑动，体验翻页重试"
+                model.query == CatalogQuery() -> "全部好物"
+                else -> "筛选结果"
+            }
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            if (cached) TextButton({ model.start(Scenario.Browse) }) { Text("恢复联网") }
+            else if (failed) TextButton(refresh::refresh) { Text("重试") }
+            else StoreAction(R.drawable.ic_refresh, "刷新商品", refresh::refresh)
+            StoreAction(if (list) R.drawable.ic_grid else R.drawable.ic_list, if (list) "切到网格" else "切到列表", switch)
+        }
+        if (cached) ProductFeed(products, list, open)
+        else JdcrPullRefresh(refresh, Modifier.fillMaxSize(), header = {
+            JdcrClassicHeader(labels = refreshLabels)
+        }) { ProductFeed(products, list, open) }
+    }
+}
+
+@Composable
+private fun ProductFeed(products: LazyPagingItems<Product>, list: Boolean, open: (Product) -> Unit) {
+    val padding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
+    val gap = Arrangement.spacedBy(12.dp)
+    if (list) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding, verticalArrangement = gap) {
+            items(products.itemCount, key = products.itemKey { it.id }) { index ->
+                products[index]?.let { ProductRow(it) { open(it) } }
+            }
+            pagingLoadMoreFooter(products) { Footer() }
+        }
+    } else {
+        LazyVerticalGrid(GridCells.Adaptive(144.dp), Modifier.fillMaxSize(), contentPadding = padding,
+            verticalArrangement = gap, horizontalArrangement = gap) {
+            items(products.itemCount, key = products.itemKey { it.id },
+                span = { GridItemSpan(if (it == 0) maxLineSpan else 1) }) { index ->
+                products[index]?.let { product ->
+                    if (index == 0) Feature(product) { open(product) }
+                    else ProductTile(product) { open(product) }
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                JdcrLoadMoreFooter(products.loadMoreUiState(), products::retry) { Footer() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadMoreFooterScope.Footer() {
+    if (error != null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Hint("下一页加载失败")
+            TextButton(::retry) { Text("重新加载") }
+        }
+    } else JdcrClassicLoadMoreFooter(labels = LoadMoreFooterLabels("正在加载", "加载失败", "重试", "已看完全部商品"))
 }
 
 /** 在触发刷新前订阅状态，避免遗漏一次很快的 Loading 状态变化。 */
 private suspend fun LazyPagingItems<*>.refreshAndAwaitResult(): LoadState = coroutineScope {
-    if (loadState.refresh is LoadState.Loading) {
-        return@coroutineScope snapshotFlow { loadState.refresh }
-            .first { it !is LoadState.Loading }
-    }
-
-    var loadingObserved = false
+    // 先订阅再请求，已有请求只等待，避免重复刷新。
     val result = async(start = CoroutineStart.UNDISPATCHED) {
         snapshotFlow { loadState.refresh }
-            .first { state ->
-                when (state) {
-                    LoadState.Loading -> {
-                        loadingObserved = true
-                        false
-                    }
-
-                    is LoadState.Error,
-                    is LoadState.NotLoading,
-                    -> loadingObserved
-                }
-            }
+            .dropWhile { it !is LoadState.Loading }
+            .first { it !is LoadState.Loading }
     }
-    refresh()
+    if (loadState.refresh !is LoadState.Loading) refresh()
     result.await()
-}
-
-@Composable
-private fun ProductListItem(
-    product: Product,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ProductArtwork(
-                product = product,
-                modifier = Modifier.size(92.dp),
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Text(
-                    text = product.name,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Text(
-                    text = product.summary,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(2.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.product_price,
-                            product.priceInCents / 100,
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = stringResource(R.string.product_rating, product.rating),
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-        }
-    }
 }

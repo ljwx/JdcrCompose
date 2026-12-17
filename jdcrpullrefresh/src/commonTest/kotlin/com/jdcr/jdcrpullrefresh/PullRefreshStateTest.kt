@@ -35,6 +35,22 @@ class PullRefreshStateTest {
     }
 
     @Test
+    fun customHeaderReflectsDistanceAndActiveRequest() {
+        val state = newState(onRefresh = { kotlinx.coroutines.awaitCancellation() })
+        val header = PullRefreshHeaderScope(state, Density(1f))
+        assertEquals(0f, header.pullDistance.value)
+        state.consumeDownward(200f)
+        assertEquals(header.triggerDistance, header.pullDistance)
+        assertEquals(state.maxPullDistance, header.maxPullDistance)
+        assertEquals(1f, header.progress)
+        assertEquals(PullRefreshStatus.ReadyToRefresh, header.status)
+        state.refresh()
+        assertTrue(header.isRefreshing)
+        state.finishRefresh()
+        assertEquals(PullRefreshStatus.Idle, header.status)
+    }
+
+    @Test
     fun configuredDragRateControlsPreThresholdResponsiveness() {
         val state = newState(dragRate = 0.65f)
 
@@ -173,6 +189,26 @@ class PullRefreshStateTest {
         assertEquals(PullRefreshStatus.Idle, state.status)
         state.refresh()
         assertEquals(2, attempts)
+    }
+
+    @Test
+    fun manualFinishReleasesOnlyTheActiveRefresh() {
+        var starts = 0
+        val state = newState(onRefresh = {
+            starts++
+            kotlinx.coroutines.awaitCancellation()
+        })
+        state.finishRefresh()
+        state.refresh()
+        state.refresh()
+        assertTrue(state.isRefreshing)
+        assertEquals(1, starts)
+        state.finishRefresh(PullRefreshResult.Failure)
+        assertEquals(PullRefreshStatus.Idle, state.status)
+        state.refresh()
+        assertEquals(2, starts)
+        state.finishRefresh()
+        assertEquals(PullRefreshStatus.Idle, state.status)
     }
 
     @Test

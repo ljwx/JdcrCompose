@@ -245,6 +245,20 @@ class PullRefreshStateTest {
         assertEquals(PullRefreshStatus.Idle, state.status)
     }
 
+    @Test
+    fun replacedStateCannotStartWorkInTheSurvivingPageScope() {
+        var requests = 0
+        val old = newState(onRefresh = { requests++ })
+        old.dispose()
+        old.refresh()
+        assertEquals(0, requests)
+        assertEquals(PullRefreshStatus.Idle, old.status)
+
+        val current = newState(onRefresh = { requests++ })
+        current.refresh()
+        assertEquals(1, requests)
+    }
+
     private fun newState(
         triggerPx: Float = 100f,
         maxPullPx: Float = 200f,

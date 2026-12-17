@@ -70,6 +70,8 @@ class PullRefreshState internal constructor(
     private val reboundSpec: AnimationSpec<Float>,
 ) {
     private val rawPullAnimation = Animatable(0f)
+    // 配置变化会替换 state，但 rememberCoroutineScope 可能仍属于同一页面。
+    private var disposed = false
     private var settleJob: Job? = null
     private var refreshJob: Job? = null
     private var finishJob: Job? = null
@@ -188,7 +190,7 @@ class PullRefreshState internal constructor(
     }
 
     private fun startRefresh() {
-        if (isRefreshing) return
+        if (disposed || isRefreshing) return
         settleJob?.cancel()
         finishJob?.cancel()
         refreshJob?.cancel()
@@ -263,6 +265,7 @@ class PullRefreshState internal constructor(
     }
 
     internal fun dispose() {
+        disposed = true
         completion?.cancel()
         settleJob?.cancel()
         refreshJob?.cancel()

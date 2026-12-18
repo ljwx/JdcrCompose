@@ -21,6 +21,7 @@ kotlin {
         implementation(libs.androidx.lifecycle.runtimeCompose)
         implementation(libs.androidx.lifecycle.viewmodelCompose)
     }
+    sourceSets.commonTest.dependencies { implementation(libs.kotlinx.coroutines.test) }
     sourceSets.androidMain.dependencies {
         implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     }

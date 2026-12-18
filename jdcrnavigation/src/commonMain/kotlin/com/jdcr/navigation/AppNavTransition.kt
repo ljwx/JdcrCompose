@@ -15,9 +15,9 @@ import androidx.navigation3.scene.Scene
 import com.jdcr.navigation.route.BaseAppRoute
 
 /**
- * Selects an animation for a concrete route-to-route transition.
+ * 为一对路由选择切换动效。
  *
- * [resolve] may be called more than once for the same transition and must be side-effect free.
+ * 同一次切换可能多次调用 [resolve]，应避免副作用。
  */
 fun interface AppNavTransitionPolicy {
     fun resolve(
@@ -26,11 +26,11 @@ fun interface AppNavTransitionPolicy {
     ): AppNavAnimation
 }
 
-/** Reusable animations understood by [AppNavHost]. */
+/** [AppNavHost] 支持的动效。 */
 @Immutable
 sealed interface AppNavAnimation {
 
-    /** Slides forward in [forwardDirection] and reverses that direction when popping. */
+    /** 沿 [forwardDirection] 进入，返回时反向退出。 */
     data class Slide(
         val forwardDirection: AppNavSlideDirection = AppNavSlideDirection.Left,
         val durationMillis: Int = 300,

@@ -75,7 +75,7 @@ class PullRefreshState internal constructor(
     private var settleJob: Job? = null
     private var refreshJob: Job? = null
     private var finishJob: Job? = null
-    // A callback retains only its own completion. First result wins, even off the UI thread.
+    // 每次请求独立完成，跨线程回调也只认第一次结果。
     @Volatile
     private var completion: CompletableDeferred<PullRefreshResult>? = null
 
@@ -233,7 +233,7 @@ class PullRefreshState internal constructor(
     }
 
     private suspend fun animateOffsetTo(target: Float) {
-        // Both settle targets (zero and the threshold) lie on the linear part of the curve.
+        // 收起位置与触发阈值均位于曲线的线性区间。
         val targetRawDistance = target / dragRate
         rawPullAnimation.snapTo(rawPullDistancePx)
         rawPullAnimation.animateTo(targetRawDistance, reboundSpec) {

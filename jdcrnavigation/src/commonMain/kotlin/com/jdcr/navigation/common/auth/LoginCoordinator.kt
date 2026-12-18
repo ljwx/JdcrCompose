@@ -16,7 +16,7 @@ sealed interface AuthLoginState {
     data class Error(val throwable: Throwable) : AuthLoginState
 }
 
-internal class LoginMainCoordinator(private val authService: AuthService): ViewModel() {
+internal class LoginMainCoordinator(private val authService: AuthService) : ViewModel() {
 
     private val mutableState: MutableStateFlow<AuthLoginState> = MutableStateFlow(AuthLoginState.Idle)
     val state: StateFlow<AuthLoginState> = mutableState.asStateFlow()
@@ -28,23 +28,15 @@ internal class LoginMainCoordinator(private val authService: AuthService): ViewM
         loginJob = viewModelScope.launch {
             mutableState.value = AuthLoginState.Loading
 
-            val result = try {
-                authService.login(data)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (throwable: Throwable) {
-                Result.failure(throwable)
+            try {
+                authService.login(data).getOrThrow()
+                mutableState.value = AuthLoginState.Success
+            } catch (cancel: CancellationException) {
+                mutableState.value = AuthLoginState.Idle
+                throw cancel
+            } catch (failure: Throwable) {
+                mutableState.value = AuthLoginState.Error(failure)
             }
-
-            result.fold(
-                onSuccess = {
-                    mutableState.value = AuthLoginState.Success
-                },
-                onFailure = {
-                    mutableState.value = AuthLoginState.Error(it)
-                },
-            )
         }
     }
-
 }

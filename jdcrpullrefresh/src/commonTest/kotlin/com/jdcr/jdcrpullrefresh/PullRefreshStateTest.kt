@@ -212,6 +212,23 @@ class PullRefreshStateTest {
     }
 
     @Test
+    fun twoListsInOneScopeKeepTheirRefreshesIndependent() {
+        lateinit var firstCallback: PullRefreshCallbackScope
+        val first = newState(onRefresh = {
+            firstCallback = this
+            kotlinx.coroutines.awaitCancellation()
+        })
+        val second = newState(onRefresh = { kotlinx.coroutines.awaitCancellation() })
+        first.refresh()
+        second.refresh()
+        first.dispose()
+        firstCallback.finish(PullRefreshResult.Failure)
+        assertTrue(second.isRefreshing)
+        second.finishRefresh()
+        assertEquals(PullRefreshStatus.Idle, second.status)
+    }
+
+    @Test
     fun lateFinishCannotCompleteNextRequest() {
         val calls = mutableListOf<PullRefreshCallbackScope>()
         val state = newState(onRefresh = {

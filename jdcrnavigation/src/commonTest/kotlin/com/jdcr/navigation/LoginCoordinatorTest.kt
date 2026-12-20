@@ -34,6 +34,7 @@ class LoginCoordinatorTest {
             val coordinator = LoginMainCoordinator(service)
             fun submit(): AuthLoginState {
                 coordinator.login(AuthLoginType.Social("example"))
+                coordinator.login(AuthLoginType.Social("duplicate"))
                 runCurrent()
                 return coordinator.state.value
             }

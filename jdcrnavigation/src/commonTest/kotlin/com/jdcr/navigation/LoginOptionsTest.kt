@@ -26,5 +26,12 @@ class LoginOptionsTest {
         assertEquals(PasskeyLogin("challenge"), request)
     }
 
+    @Test
+    fun builtInLoginRequestsOmitCredentialsFromText() {
+        assertEquals("Account(***)", AuthLoginType.Account("user", "secret").toString())
+        assertEquals("SMS(***)", AuthLoginType.SMS("number", "code").toString())
+        assertEquals("Social(***)", AuthLoginType.Social("token").toString())
+    }
+
     private data class PasskeyLogin(val challenge: String) : AuthLoginType
 }
